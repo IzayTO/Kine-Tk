@@ -18,14 +18,14 @@ export class CombatUI{
  }
  reset(){this.phrases=new KillPhrases();this.feed.reset();for(const r of this.rows){r.at=-100;r.sequence=null;r.el.hidden=true;}this.heldCrate=null;this.pointer=undefined;this.crateId=null;this.nextCrate=0;this.lastCount='';this.deathStamp=null;this.wasDead=false;this.deathExit=-100;document.body.classList.remove('player-dead');}
  step(dt,sample={}){if(!this.active()){this.heldCrate=null;return;}const a=this.match.player;let id=this.heldCrate;
-  if(id===null&&this.preferences.autoInteract&&!sample.fire&&!sample.fireStart&&!a.arsenal.reload&&!a.consuming){const yaw=this.input.yaw,pitch=this.input.pitch,c=this.match.supplies.lookedAt(a,{x:a.body.x,y:a.body.y+this.view.eye,z:a.body.z},{x:-Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});id=c?.id??null;}
+  if(id===null&&!a.held&&!a.throwAction&&this.preferences.autoInteract&&!sample.fire&&!sample.fireStart&&!a.arsenal.reload&&!a.consuming){const yaw=this.input.yaw,pitch=this.input.pitch,c=this.match.supplies.lookedAt(a,{x:a.body.x,y:a.body.y+this.view.eye,z:a.body.z},{x:-Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});id=c?.id??null;}
   this.match.supplies.hold(a,id,dt,id!==null);
  }
  onEvent(e){const m=this.match;if(e.type==='elimination'){
-   this.feed.push({killer:e.killerName||m.actors.find(a=>a.id===e.killer)?.name||'Jugador',victim:e.victimName||'Soldado',killerTeam:e.killerTeam,victimTeam:e.victimTeam,phrase:this.phrases.next(e.weapon)});
+   this.feed.push({killer:e.weapon==='lightning'?'Tormenta':e.killerName||m.actors.find(a=>a.id===e.killer)?.name||'Jugador',victim:e.victimName||'Soldado',killerTeam:e.killerTeam,victimTeam:e.victimTeam,phrase:e.weapon==='lightning'?'alcanzó con un rayo a':this.phrases.next(e.weapon)});
   }
-  if(e.actor!==0)return;if(e.type==='supply-full')this.toast(['rifle','shotgun'].includes(e.kind)?'Munición máx.':'Consumibles máx.');
-  if(e.type==='supply')this.toast('+'+e.amount+' '+({rifle:'cartuchos K-09',shotgun:'cartuchos S-07',bandage:'vendajes',mini:'miniescudos'}[e.kind]||'munición'));
+  if(e.actor!==0)return;if(e.type==='supply-full')this.toast(['rifle','shotgun','pistol','sniper'].includes(e.kind)?'Munición máx.':'Consumibles máx.');
+  if(e.type==='supply')this.toast('+'+e.amount+' '+({rifle:'cartuchos K-09',shotgun:'cartuchos S-07',pistol:'cartuchos P-12',sniper:'cartuchos L-04',bandage:'vendajes',mini:'miniescudos'}[e.kind]||'munición'));
  }
  project(x,y,z){const v=this.vector;v.set(x,y,z).project(this.view.camera);return v.z>-1&&v.z<1&&Math.abs(v.x)<.96&&Math.abs(v.y)<.94;}
  updateFeed(time,editing){const entries=this.feed.update(time);
@@ -34,7 +34,7 @@ export class CombatUI{
   for(const [i,r]of this.rows.entries()){const index=entries.findIndex(e=>e.sequence===r.sequence),age=time-r.at;r.el.hidden=index<0&&!editing;r.el.style.top=((index<0?i:index)*20)+'px';r.el.style.opacity=editing?'0.8':String(Math.min(clamp(age/.18,0,1),clamp((3.24-age)/.24,0,1)));r.el.style.transform=`translateX(${editing?0:Math.max(0,1-age/.22)*12}px)`;
    if(editing&&index<0){r.killer.textContent='AZUL';r.killer.className='name-blue';r.phrase.textContent=' ganó el duelo contra ';r.victim.textContent='ROJO';r.victim.className='name-red';}}
  }
- updateDeath(time,editing){const a=this.match.player,visible=!$('hud').hidden&&!editing,dead=!a.alive&&this.match.running&&!this.match.ended;
+ updateDeath(time,editing){if(this.match.nuclear?.impacted){this.wasDead=false;this.deathStamp=null;$('death-feedback').hidden=true;$('death-black').style.opacity=$('death-red').style.opacity='0';document.body.classList.remove('player-dead');return;}const a=this.match.player,visible=!$('hud').hidden&&!editing,dead=!a.alive&&this.match.running&&!this.match.ended;
   if(dead&&this.deathStamp!==a.deathTime){this.deathStamp=a.deathTime;$('death-title').textContent=this.deathPhrases.next();}
   if(this.wasDead&&!dead)this.deathExit=time;this.wasDead=dead;
   const exit=dead?1:clamp(1-(time-this.deathExit)/.28,0,1),show=visible&&(dead||exit>0),s=deathState(Math.max(0,time-(this.deathStamp??time)));
@@ -46,8 +46,8 @@ export class CombatUI{
   this.view.camera.updateMatrixWorld(true);
   const state=vignetteState(a,time),showFX=!$('hud').hidden&&!editing;$('damage-feedback').style.opacity=showFX?String(state.damage):'0';$('heal-feedback').style.opacity=showFX?String(state.healing):'0';$('heal-feedback').classList.toggle('mini',state.color==='blue');this.updateDeath(time,editing);
   // This entire overlay uses a bounded pool. Projection never waits for the slow numerical HUD.
-  for(let i=0;i<this.arrows.length;i++){const el=this.arrows[i],b=m.bots[i];let visible=enabled&&b?.alive&&m.config.mode!=='ffa'&&!m.enemy(a,b);if(visible)visible=this.project(b.body.previous.x+(b.body.x-b.body.previous.x)*(this.view.visualAlpha??1),b.body.y+b.body.height+.25,b.body.previous.z+(b.body.z-b.body.previous.z)*(this.view.visualAlpha??1));el.hidden=!visible;
-   if(visible){const d=Math.hypot(b.body.x-a.body.x,b.body.z-a.body.z),scale=clamp(1.2-d*.012,.48,1.2);el.style.transform=`translate(${(this.vector.x*.5+.5)*innerWidth}px,${(-this.vector.y*.5+.5)*innerHeight}px) translate(-50%,-100%) scale(${scale})`;}
+  for(let i=0;i<this.arrows.length;i++){const el=this.arrows[i],b=m.bots[i];let visible=(!document.getElementById('hud').hidden&&!editing&&a.alive)&&(!m.remote.engaged||m.remote.ready)&&b?.alive&&m.config.mode!=='ffa'&&!m.enemy(a,b);if(visible)visible=this.project(b.body.previous.x+(b.body.x-b.body.previous.x)*(this.view.visualAlpha??1),b.body.y+b.body.height+.25,b.body.previous.z+(b.body.z-b.body.previous.z)*(this.view.visualAlpha??1));el.hidden=!visible;
+   if(visible){const observer=m.remote.engaged?m.remote.body:a.body,d=Math.hypot(b.body.x-observer.x,b.body.z-observer.z),scale=clamp(1.2-d*.012,.48,1.2);el.style.transform=`translate(${(this.vector.x*.5+.5)*innerWidth}px,${(-this.vector.y*.5+.5)*innerHeight}px) translate(-50%,-100%) scale(${scale})`;}
   }
   if(time>=this.nextCrate||this.crateId===null){this.nextCrate=time+.08;const c=m.supplies.nearest(a);this.crateId=c?.id??null;}
   let crate=m.crates[a.opening?.id??this.heldCrate??this.crateId],show=enabled&&crate?.available&&m.supplies.reachable(a,crate);

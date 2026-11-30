@@ -18,7 +18,8 @@ export function obstruction(solids,a,b){
 export class Navigation{
  constructor(world,spacing=1.5){
   this.world=world;this.spacing=spacing;this.nodes=[];this.cells=new Map();this.searches=0;this.links=0;
-  for(let ix=-31;ix<=31;ix++)for(let iz=-31;iz<=31;iz++){
+  const bounds=world.level?.bounds||{minX:-46.5,maxX:46.5,minZ:-46.5,maxZ:46.5};
+  for(let ix=Math.ceil(bounds.minX/spacing);ix<=Math.floor(bounds.maxX/spacing);ix++)for(let iz=Math.ceil(bounds.minZ/spacing);iz<=Math.floor(bounds.maxZ/spacing);iz++){
    const x=ix*spacing,z=iz*spacing,ys=[];
    for(const c of world.query(x,z,.01)){const contact=circleContact(c,x,z,.001);if(!contact?.inside)continue;const y=surfaceY(c,x,z);if(y<-.01||y>6.41||ys.some(v=>Math.abs(v-y)<.08))continue;
     if(world.clear(x,y+.31,z,BODY.crouch-.31,.31))ys.push(y);
@@ -29,7 +30,7 @@ export class Navigation{
    if(Math.abs(n.y-b.y)>1.25)continue;const low=this.walkable(n,b);if(low>=0)n.edges.push({to:b.id,cost:distance(n,b)*(low?1.3:1),kind:low?'crouch':'walk'});
   }
   // Authored, directional transfer: upper east terrace to the lower landing.
-  this.addLink({x:23,y:3.2,z:3},{x:18,y:2.4,z:3},'jump');
+  for(const link of world.level?.navLinks??[{a:{x:23,y:3.2,z:3},b:{x:18,y:2.4,z:3},kind:'jump'}])this.addLink(link.a,link.b,link.kind);
   this.components();this.g=new Float64Array(this.nodes.length);this.parent=new Int32Array(this.nodes.length);this.closed=new Uint8Array(this.nodes.length);
   this.cover=this.nodes.filter(n=>!n.low&&n.edges.length>=3&&this.nearCover(n));
  }
@@ -41,10 +42,10 @@ export class Navigation{
  nearCover(n){for(const c of this.world.query(n.x,n.z,2.3)){if(c.bottom>n.y+1.6||surfaceY(c,n.x,n.z)<n.y+.9)continue;if(circleContact(c,n.x,n.z,2.3))return true;}return false;}
  components(){let id=0;for(const n of this.nodes){if(n.component!==undefined)continue;const q=[n];n.component=id;for(let i=0;i<q.length;i++)for(const e of q[i].edges){const b=this.nodes[e.to];if(b.component===undefined){b.component=id;q.push(b);}}id++;}this.componentCount=id;}
  nearest(p,component){let best=null,score=Infinity;for(const n of this.nodes){if(component!==undefined&&n.component!==component)continue;const d=(n.x-p.x)**2+(n.z-p.z)**2+((n.y-p.y)*3)**2;if(d<score){score=d;best=n;}}return best;}
- path(a,b,bias=0){const start=this.nearest(a),end=this.nearest(b,start?.component);if(!start||!end||distance(end,b)>5||Math.abs(end.y-b.y)>2)return[];this.searches++;const {g,parent,closed}=this;g.fill(Infinity);parent.fill(-1);closed.fill(0);g[start.id]=0;
+ path(a,b,bias=0,extraCost=null){const start=this.nearest(a),end=this.nearest(b,start?.component);if(!start||!end||distance(end,b)>5||Math.abs(end.y-b.y)>2)return[];this.searches++;const {g,parent,closed}=this;g.fill(Infinity);parent.fill(-1);closed.fill(0);g[start.id]=0;
   const heap=[];const push=(id,score)=>{let i=heap.length;heap.push({id,score});while(i){const p=(i-1)>>1;if(heap[p].score<=score)break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
   const pop=()=>{const first=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;while(true){let j=i*2+1;if(j>=heap.length)break;if(j+1<heap.length&&heap[j+1].score<heap[j].score)j++;if(heap[i].score<=heap[j].score)break;[heap[i],heap[j]]=[heap[j],heap[i]];i=j;}}return first.id;};push(start.id,0);
-  while(heap.length){const id=pop();if(closed[id])continue;closed[id]=1;if(id===end.id)break;const n=this.nodes[id];for(const e of n.edges){if(closed[e.to])continue;const m=this.nodes[e.to],cost=g[id]+e.cost*(1+.07*Math.sin(m.x*.13+m.z*.17+bias));if(cost<g[e.to]){g[e.to]=cost;parent[e.to]=id;push(e.to,cost+distance(m,end)*.9);}}}
+  while(heap.length){const id=pop();if(closed[id])continue;closed[id]=1;if(id===end.id)break;const n=this.nodes[id];for(const e of n.edges){if(closed[e.to])continue;const m=this.nodes[e.to],cost=g[id]+e.cost*(1+.07*Math.sin(m.x*.13+m.z*.17+bias))+(extraCost?extraCost(m):0);if(cost<g[e.to]){g[e.to]=cost;parent[e.to]=id;push(e.to,cost+distance(m,end)*.9);}}}
   if(start!==end&&parent[end.id]<0)return[];const out=[];let id=end.id;while(id!==start.id&&id>=0){const n=this.nodes[id],prev=this.nodes[parent[id]],kind=prev.edges.find(e=>e.to===id).kind;out.push({...n,kind});id=parent[id];}out.reverse();return out;
  }
  destination(p,rng,min=10){const n=this.nearest(p);for(let i=0;i<120;i++){const b=this.nodes[Math.floor(rng()*this.nodes.length)];if(b.component===n.component&&distance(b,p)>min&&b.edges.length>=4&&!b.low)return b;}return n;}

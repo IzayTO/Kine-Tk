@@ -1,53 +1,98 @@
-# NODO 09 V3 · Respuesta y feedback
+# NODO 09 · Informe V3
 
-Actualización del 12 de noviembre de 2026 sobre el ZIP V3 de combate y suministros ya entregado y confirmado como fluido. Se conservaron todas sus funciones; esta entrega corrige la respuesta de apuntado, las viñetas, las bajas, las cajas y la pantalla de muerte. No se publicó ni modificó el repositorio remoto.
+Entrega: 11 de noviembre de 2026. Proyecto estático completo, sin multijugador ni servicios externos.
 
-## Cambios de esta entrega
+## Base conservada
 
-- **Curación:** capas verde y azul más amplias y visibles, detrás del HUD. Opacidad continua de 0.62–0.80, respiración de 0.9 s, entrada de 0.12 s y salida de 0.45 s. La mini conserva sus 2 s y el vendaje sus 3.5 s; no se cambia cuánto curan ni cuándo se consume el objeto. Las capas no reciben toques. La viñeta de daño y el pulso de salud baja también ganan intensidad.
-- **Apuntado:** seguimiento continuo en ADS activado por defecto, opcional. Intensidad 0–4×, inicial 1.5×; alcance 5–110 m, inicial 90 m. La adquisición se revisa cada 25 ms y el objetivo actual se revalida cada paso físico. El seguimiento tiene una velocidad angular limitada y responde con fuerza sin desplazar el impacto fuera del rayo de la cámara. Sigue respetando paredes, aliados, protección y enemigos muertos; apartar deliberadamente la mira tiene prioridad. Puede usarse también con mouse activando su opción existente.
-- **Autodisparo:** desaparece la espera artificial de 75 ms. Se habilita al superar el 65% de la transición visual ADS y encontrar un enemigo válido bajo el rayo real; la cadencia del arma, la recarga y los bloqueos de consumibles/interacción siguen vigentes. La prueba integrada elimina con un cartucho y no gasta otro contra el cadáver.
-- **Preferencias:** se conservan sensibilidad, controles y distribuciones. Para configuraciones anteriores sin la revisión nueva, únicamente los valores predeterminados antiguos 0.85× / 30 m migran a 1.5× / 90 m. Los demás valores propios, incluido intensidad cero, se mantienen.
-- **Bajas:** cuatro filas DOM reutilizadas. Cada entrada tiene tres segundos completos desde que aparece, luego 0.24 s de salida. Los eventos adicionales esperan en orden; al liberarse espacio, los siguientes empiezan su propio temporizador. Las filas suben con una transición de 0.22 s. Se mantienen nombres por equipo, variedad de frases y descarte al tocar. La prueba de ráfaga conserva las cien bajas enviadas sin superar cuatro filas visibles.
-- **Cajas:** se sustituyó el bloque macizo por suelo, cuatro paredes finas y fondo oscuro. La bisagra levanta la tapa 107.7°; antes giraba hacia dentro. La apertura sigue siendo inmediata, como se había solicitado, y la caja permanece abierta/vacía hasta regenerarse. Las ocho cajas continúan en un solo lote instanciado, con 14 piezas ligeras por caja.
-- **Autoabrir:** nueva opción persistente en AJUSTES → CONTROLES. Dentro de 3 m, mismo piso y sin pared intermedia, mantener la mirada sobre la caja completa el anillo de un segundo. Apartarse o mirar otro lugar cancela. El control manual conserva prioridad; no se inicia automáticamente mientras disparas, recargas o consumes.
-- **Muerte:** desenfoque CSS de 5 px aplicado exclusivamente a la escena, acompañado por viñeta negra y luego roja. Controles y texto quedan nítidos. Título rojo grande con entrada suave y doce frases en baraja sin repetición hasta agotarse. La cuenta blanca de reaparición conserva su función y pierde el recuadro. Al reaparecer, las capas salen en 0.28 s y se retira el desenfoque.
+Se partió de la V2 real de https://github.com/IzayTO/KINEtiK, commit `dcb6488e4c3e0cb6d42fa08e0cbbf77cbea207c2`. Los 26 archivos de esa base se contrastaron con los hashes Git del repositorio antes de modificarla. No se publicó ni se modificó el repositorio remoto.
 
-## Movimiento y sistemas conservados
+`physics.js`, `level.js`, `render.js`, `refinements.js` e `input.js` conservan sus bytes. No hubo cambios inevitables en el controlador: caminar 4.2 m/s, carrera 7.4, sprint 11.5, aceleración 46 m/s², fricción 8 s⁻¹, salto 8.6 m/s, gravedad 24 m/s², slide +2.6 m/s, duración 1.25 s, desaceleración 4.2 m/s², control aéreo 0.34 y FOV horizontal inicial 100°. Los ajustes personalizados previos siguen cargándose. Se compararon **12 000 pasos** de posiciones, velocidades, alturas y estados, con disparos/cambios de arma en paralelo: igualdad exacta frente a V2.
 
-Comparación byte por byte con la entrega anterior: `physics.js`, `level.js`, `render.js`, `refinements.js`, `navigation.js`, `soldier.js`, `world-v2.js`, `input.js`, `combat.js`, `match.js`, `audio.js`, `hud.js` y `weapon-models.js` no cambiaron. Sus huellas SHA-256 están en `PRUEBAS.json`.
+Las seis zonas, pasarelas, rampas, escaleras, interiores, paleta y los 139 sólidos originales permanecen. La ubicación inicial ahora usa puntos de aparición seguros según equipo, lo que no cambia la física.
 
-No hubo cambios inevitables ni ajustes al movimiento del jugador: FOV horizontal 100°, física 120 Hz, sprint 11.5 m/s, carrera 7.4 m/s, salto 8.6 m/s, gravedad 24 m/s², aceleración 46 m/s², slide, slide jump, inercia y colisiones originales. Se conservan bots articulados, cinco personalidades, tres dificultades, modos locales, 1–20 bots, tres armas, reservas finitas, daño/escudo, sonido espacial, editor HUD, miras, minimapa, marcadores, radar, flechas de aliados y botín/consumibles.
+## Bots y navegación
 
-## Verificación ejecutada
+`match.js` coordina combate, percepción, decisiones, munición, supervivencia y partidas. `navigation.js` deriva un grafo de varias alturas de los sólidos originales y ejecuta A*. Los recorridos usan el mismo `Player` cinemático del usuario: no se mueven atravesando geometría mediante animación. Hay anticipación de esquinas, aceleración de giro, separación local entre bots, detección de falta de progreso y cambio de ruta sin teletransportes durante navegación. Un enlace explícito permite el salto de terraza alta a plataforma inferior; rampas y escaleras usan conexiones caminables.
 
-| Conjunto | Resultado | Entorno y alcance |
-|---|---:|---|
-| Física | 24/24 | Node y Chrome: controlador real, rampas, escaleras, saltos, slide y conservación de impulso |
-| Sistemas V3 | 48/48 | Node y Chrome: navegación, percepción, combate, equipos, reaparición, modelos y simulación de bots |
-| Combate/suministros anteriores | 33/33 | Node y Chrome: armas, límites, consumibles, rayos, aliados, paredes, botín y miras |
-| Respuesta nueva | 23/23 | Node y Chrome: seguimiento cercano/lejos, fuerza, respuesta inmediata, tiempos de viñetas, cola de cien bajas, tapa/hueco por matrices y raycasting, mirada/cancelación |
-| Interfaz e integración | 73/73 | Chrome, DOM y Canvas 2D; ciclo real en diagnóstico sin WebGL; eventos sintéticos e iframes CSS 844×390 / 390×844 |
-| Caché sin red | 5/5 | Node VM con Cache/Fetch simulados; worker real, 27 recursos, navegación, módulos y limpieza por ámbito |
+Cinco perfiles —**Agresivo, Táctico, Ágil, Defensivo y Equilibrado**— modifican distancia deseada, avance, flanqueo, retirada, selección de altura y movilidad. Variaciones individuales de reacción, ruta y puntería permanecen estables durante la partida. Fácil, Normal y Difícil cambian reacción, error, velocidad angular y probabilidad táctica; ninguno obtiene visión a través de paredes.
 
-**206 verificaciones distintas aprobadas.** Las 128 de lógica ejecutadas tanto en Node como en Chrome se cuentan una sola vez. La suite HUD incluye 54 casos anteriores y 19 nuevos, entre ellos apertura automática, consumo de mini, cola de bajas, desenfoque solo en escena, reaparición y ausencia de crecimiento DOM durante 120 actualizaciones. Se revisaron visualmente los gradientes verde/azul y la composición de muerte sobre un fondo neutro claro usando las capas CSS reales; ese fondo de diagnóstico no forma parte del juego.
+Visión limitada a unos 128° horizontales y 52 m, reconocimiento gradual, oclusión por sólidos y memoria visual de 5.5 s. La audición deja una zona aproximada durante 3.5 s; no adquiere automáticamente un enemigo. Los aliados próximos pueden compartir una última zona conocida. Las decisiones alternan exploración, investigación, presión, flanqueo, cobertura, retirada, posición elevada y reabastecimiento.
 
-También se verificaron sintaxis de JavaScript, referencias locales, licencia incluida, preservación de archivos y ZIP con todos sus recursos en la raíz. `tests.html` permite repetir lógica y `index.html?qa=1` permite repetir interfaz. El diagnóstico no sustituye a `index.html` para jugar.
+Los bots apuntan gradualmente, limitan el giro del torso, disparan en ráfagas y aplican error según dificultad/movimiento. El rayo utiliza la orientación del arma; además se comprueba que su boca no haya pasado al otro lado de un muro. La geometría bloquea antes de aplicar daño. Pueden disparar desplazándose, retroceder, recargar, cambiar de arma y usar cuchillo. Los deslizamientos se vinculan a coberturas, flancos y pasos bajos; el perfil ágil puede enlazar slide jump.
 
-## Rendimiento y límites de lo comprobado
+## Soldado Concepto 1 y animación
 
-No se añadieron dependencias, texturas grandes, shaders, luces ni sombras. Las viñetas usan gradientes y opacidad; no crean nodos por fotograma. La escena se desenfoca únicamente durante la eliminación. La caja conserva un lote de dibujo; la cola mantiene cuatro filas montadas y guarda solo datos para los eventos pendientes. Una partida con muchísimas bajas simultáneas puede retrasar la presentación de los últimos eventos, intencionalmente para conservarlos todos.
+Se construyó un único modelo procedural low-poly basado en la referencia: casco biselado, visor menta, traje gris verdoso, pechera y antebrazos claros, cinturón/bolsillos, botas angulares y detalles naranja. Solo los parches identificativos cambian a azul o rojo.
 
-La prueba Chrome midió 0.0105 ms de CPU media para 200 actualizaciones del minimapa y una lectura aproximada de heap JavaScript de 10.97 MB al finalizar el tramo medido. Son lecturas puntuales del diagnóstico, no coste completo de la aplicación ni pruebas de ausencia absoluta de fugas.
+Jerarquía de pelvis, abdomen, pecho, cuello, cabeza, hombros, codos, muñecas, manos, caderas, rodillas, tobillos y pies. Cada soldado usa 59 piezas, con dos geometrías compartidas. **Todos los soldados se dibujan mediante dos mallas instanciadas**, no una llamada por articulación. Los nodos articulares se calculan fuera del grafo de escena.
 
-El entorno de navegador disponible no tiene WebGL: se comprobaron geometría, matrices, raycasting, simulación y capas CSS, pero no se midieron FPS gráficos ni coste GPU/Safari. El desenfoque de muerte tiene un coste de composición y no se presenta como gratuito. La fluidez de una partida renderizada y el tacto en el dispositivo quedan como límites de esta validación; no se intentó acceso a un iPhone ni se prometen 60 FPS. No hay fallos conocidos dentro de los casos automatizados aprobados.
+Respiración, paso, carrera, sprint, avance lateral/retroceso, giro de torso separado, postura aérea, aterrizaje, agachado, slide, levantarse, apuntado, retroceso, recarga, cambio, tres cortes, reacción a impactos, caída de eliminación y reaparición. Los brazos utilizan IK de dos segmentos y las manos siguen el arma; las piernas usan ciclos según velocidad y dirección reales. Se revisaron proyecciones CPU del modelo y la altura de las posturas bajas.
 
-El seguimiento es una implementación propia para este juego local; no se afirma copiar un algoritmo privado de Fortnite. No permite ver a través de paredes ni fijar enemigos fuera del radio angular configurado. El máximo alcance ajustable no garantiza que haya una línea de visión tan larga en cada zona del mapa.
+## Partidas y supervivencia
 
-## Archivos y publicación
+Entrenamiento sin final por tiempo; todos contra todos por puntuación individual; Team Deathmatch rojo/azul por puntuación de equipo. Configuración de 1–20 bots, dificultad, equipo, duración, límite, calidad de IA e intervalo de cajas. Inicio, reinicio, regreso al menú y tabla final funcionan sobre el estado real de partida.
 
-Añadidos: `verify-feedback.js`, `verify-feedback-ui.js`.
+Jugador y bots tienen 100 de vida y 100 de escudo. El escudo absorbe primero; el sobrante pasa a vida. Sin regeneración automática añadida. Eliminación, puntuación y reaparición a los 3.2 s con 2.2 s de protección; atacar termina esa protección. Se puntúan posiciones de reaparición por espacio válido, distancia y exposición a enemigos. El daño aliado está desactivado.
 
-Modificados frente al último ZIP: `aim-support.js`, `combat-feedback.js`, `combat-ui.js`, `game.js`, `world-v3.js`, `supplies.js`, `preferences.js`, `settings-v2.js`, `index.html`, `style.css`, `sw.js`, `tests.html`, `verify-combat.js`, `README.md`, `INFORME.md` y `PRUEBAS.json`.
+Ocho cajas en recorridos y emplazamientos seleccionados entregan cantidades limitadas de rifle, escopeta o ambas. No se gastan si el personaje ya está abastecido. Tapa animada, estado vacío y regeneración configurable; también las usan bots con necesidad de munición. Son activadores de recogida y no añaden obstáculos a las rutas originales.
 
-**41 archivos sueltos**, sin carpetas, rutas locales de desarrollo ni compilación. Three.js está incluido junto con su licencia. La versión de caché es `v3-feedback-20261112-2`. Reemplaza todos los archivos en GitHub Pages y cierra las pestañas antiguas para activar la nueva caché. Las instrucciones completas están en `README.md`.
+## Armas e interfaz
+
+- **K-09:** rifle largo, 40 + 360 cartuchos reales. Auto/semi, recarga parcial que descuenta la reserva, auto recarga ON/OFF dentro del indicador. La recarga y sus desplazamientos de mano/cargador continúan durante sprint; se limpian offsets al cambiar de arma.
+- **S-07:** siete cartuchos, reserva 56, nueve perdigones y caída de daño por distancia. Modo corredera 0.82 s y táctico 0.48 s, con bombeo y sonidos adaptados. Inserción individual interrumpible. Sin geometría de mira superior.
+- **FILO:** hoja volumétrica de sección romboidal, barrida hacia atrás y al lateral exterior del antebrazo. Tres ataques alternados. Alcance horizontal circular **2.7 m inclusive**, diferencia vertical máxima 0.95 m, línea despejada, un solo objetivo por ataque y eliminación de un golpe. No aumenta la velocidad del jugador.
+- **HUD:** barra del editor plegable sin perder selección; capas táctiles corregidas para las tres ranuras en ambas orientaciones; círculo fino configurable; vida, escudo, puntuación y estado de partida editables por separado. Se mantienen retículas, minimapa, sensibilidades, asistencia y perfiles guardados V2.
+- **Marcador:** proyección de etiqueta en cada cuadro; cifras de distancia y resto del HUD a frecuencia menor. Un único elemento DOM reutilizado.
+- **Cielo:** azul con degradado por colores de vértice, sol pequeño y resplandor de 64 × 64; sin sombras ni luz dinámica nuevas. Se conserva la iluminación original y se ajusta el color de niebla al horizonte.
+
+## Audio
+
+Síntesis original con Web Audio: pasos/carrera/sprint, salto, aterrizaje, slide, frenada, rifle, escopeta, bombeo, recarga, cartucho, cambio, cuchillo, impacto, escudo/vida, eliminación, aparición, caja/recogida, ping y cargador vacío. Volúmenes independientes y ambiente discreto. Sonidos ajenos con paneo estéreo, atenuación por distancia, límite de alcance y máximo de 14 voces con prioridad. No hay archivos de audio externos ni licencias adicionales.
+
+## Pruebas ejecutadas
+
+**24/24** del controlador original, **48/48** nuevas de V3 y **28/28** de HUD: 100 comprobaciones distintas. Las 72 primeras se ejecutaron en Node y también en Chrome, sin contar la repetición como pruebas nuevas. El HUD utilizó elementos DOM y Canvas 2D reales con eventos sintéticos, incluidos varios identificadores de puntero y marcos CSS 844 × 390 / 390 × 844. No se trata de dispositivos emulados.
+
+Se verificaron cargadores/reservas finitos, cadencia, auto recarga, alimentación de escopeta, cuchillo a 1/2/2.5/2.7/2.8/3 m y diagonal, muros/pisos, escudo/vida, aliados, reacción/visión/memoria/audición, cajas, puntuaciones, reaparición, giro en marcha y rutas reales hasta las cubiertas a 3.2 y 6.4 m. Una sesión de 90 segundos simulados con 20 bots en Node produjo 3 225 muestras de posición sin penetraciones de sólidos, 1 364 disparos, 9 saltos y 56 slides; aparecieron ocho estados de comportamiento y posiciones en pasarelas a 3.2 m. La repetición en Chrome también pasó, con las cifras propias incluidas en JSON.
+
+Además: regresión específica de cambio de arma durante recarga, cinco comprobaciones del código de caché offline con Cache/Fetch simulados en Node, sintaxis de los módulos, dependencias locales e integridad del ZIP. El caché no se da por validado en Safari por estos tests.
+
+### Mediciones de CPU, no FPS gráficos
+
+35 segundos simulados por cantidad de bots; 5 de calentamiento y 30 medidos. Cada cuadro medido incluye dos pasos físicos de 1/120 s y una actualización de animación a 1/60 s. Node en contenedor, sin GPU, DOM ni audio dentro de este benchmark. Las cifras dependen del equipo y de la carga; **no predicen el rendimiento del iPhone**.
+
+| Bots | Física + IA, media ms | Animación, media ms | CPU combinada, P95 ms | Triángulos asignados* |
+|---:|---:|---:|---:|---:|
+| 1 | 0.022 | 0.029 | 0.120 | 7,888 |
+| 4 | 0.060 | 0.063 | 0.264 | 12,652 |
+| 8 | 0.150 | 0.151 | 0.588 | 19,004 |
+| 12 | 0.220 | 0.177 | 0.726 | 25,356 |
+| 16 | 0.258 | 0.223 | 0.874 | 31,708 |
+| 20 | 0.313 | 0.285 | 0.941 | 38,060 |
+
+*Incluye armas inactivas y efectos reservados. No es el número de triángulos visibles de un cuadro GPU.*
+
+La actualización visual CPU de V2, en su prueba sin bots, promedió 0.0142 ms. La escena base describe 5 946 triángulos y 68 mallas; V3 mantiene 69 mallas en el grafo para cualquiera de las cantidades probadas, con instancias adicionales dentro de ellas. Los lotes visibles **no son draw calls medidos**. Con 20 bots hay 1 700 nodos de articulación fuera de escena. Las geometrías y matrices de instancias suman aproximadamente 243.1 KiB de buffers CPU; no es memoria total ni memoria GPU.
+
+El minimapa promedió 0.006 ms en 200 actualizaciones de Canvas 2D en Chrome. Su lectura de heap JS fue 11 863 979 bytes en esa sesión de diagnóstico; incluye la página y pruebas, excluye GPU y no constituye un límite del juego. El presupuesto de rutas es global (hasta 12 búsquedas/s); dirección a 20 Hz, percepción/decisiones escalonadas, física a 120 Hz y animación interpolada. Continúan el límite de densidad de píxeles y resolución adaptativa V2. Efectos en pools, minimapa limitado a 10 Hz, sin sombras dinámicas añadidas.
+
+## Límites conocidos y validación pendiente
+
+- El navegador de verificación no crea un contexto WebGL. Por eso **no se verificó una partida 3D renderizada**, ni FPS gráficos, tiempo GPU, draw calls reales o memoria gráfica. Se validaron lógica, colisiones, geometría/matrices y DOM. La vista normal del juego sigue siendo WebGL; el diagnóstico sin 3D está explícitamente separado.
+- Revisión visual completa, sensación táctil y rendimiento sostenido en Safari/iPhone quedan para la prueba de uso del dispositivo. No se intentó emularlo ni se prometen 60 FPS con 20 bots.
+- La IA es heurística: puede necesitar una nueva ruta en cruces concurridos. La separación entre soldados es local; no hay simulación de masas ni coordinación de escuadra compleja. No utiliza saltos arbitrarios entre cualquier techo: solo conexiones seguras y el enlace especial descrito.
+- Hitboxes de cabeza/torso/extremidades aproximadas y animaciones procedurales, sin ragdoll ni IK de pies sobre cada escalón. No se afirma coincidencia exacta entre cada extremidad animada y su volumen de daño. Los dedos son simplificados; la eliminación usa caída animada.
+- Audio implementado y conectado a eventos; calidad de escucha y percepción espacial en auriculares/altavoz quedan sin evaluación auditiva. El paneo es estéreo por dirección/distancia, sin HRTF ni reverberación acústica del edificio.
+- El almacenamiento local y el caché offline dependen del navegador. No se guardan partidas en curso; sí ajustes, distribuciones y configuración. Para futuras ediciones incrementa VERSION en `sw.js` para renovar el paquete almacenado.
+
+## Archivos
+
+Modificados: `INFORME.md`, `PRUEBAS.json`, `README.md`, `audio.js`, `combat.js`, `game.js`, `hud.js`, `index.html`, `preferences.js`, `settings-v2.js`, `style.css`, `tests.html`, `verify-scene.js`, `weapon-models.js`, `world-v2.js`.
+
+Nuevos: `match.js`, `navigation.js`, `soldier.js`, `sw.js`, `verify-hud-v3.js`, `verify-v3.js`, `world-v3.js`.
+
+Conservados byte por byte: `THREE-LICENSE.txt`, `icon.svg`, `input.js`, `level.js`, `physics.js`, `refinements.js`, `render.js`, `three.module.min.js`, `verify-hud.js`, `verify.js`.
+
+Retirados del paquete: `verify-v2.js (pruebas antiguas de 30 cartuchos; sustituidas por verify-v3.js)`.
+
+Los nombres `world-v2.js` y `settings-v2.js` se conservan por compatibilidad interna; forman parte de esta única V3. Todos los archivos del ZIP quedan en la raíz y las dependencias son locales. Three.js mantiene su licencia MIT en `THREE-LICENSE.txt`.
