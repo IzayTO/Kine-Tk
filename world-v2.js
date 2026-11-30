@@ -4,6 +4,7 @@ import {clamp,horizontalToVertical,CollisionWorld} from './physics.js';
 import {buildModels,aimTransform,segment} from './weapon-models.js';
 import {damageFor,knifePose} from './combat.js';
 const zero=new T.Vector2(),up=new T.Vector3(0,1,0),down=new T.Vector3(0,-1,0);
+const knifeElbow=new T.Vector3(),knifeShoulder=new T.Vector3(.30,-.29,.50);
 export class V2World extends WorldView{
  constructor(canvas,level,params,options={}){
   super(canvas,level,params,options);this.collisionWorld=new CollisionWorld(level.solids);
@@ -40,20 +41,52 @@ export class V2World extends WorldView{
    // Solve optical alignment from physical sight anchors. ADS removes all lateral/rotational sway.
    this.rig.position.lerp(m.ads.position,this.aim);this.rig.quaternion.slerp(m.ads.rotation,this.aim);this.rig.position.z+=this.recoil*.025*this.aim;
   }
-  const switchDrop=a?clamp((a.switchUntil-a.time)/.24,0,1):0;this.rig.position.y-=Math.sin(switchDrop*Math.PI/2)*.22;
+  const switchDrop=a?clamp((a.switchUntil-a.time)/(a.weapon.draw??.24),0,1):0;this.rig.position.y-=Math.sin(switchDrop*Math.PI/2)*.22;
   // Clear per-weapon hand offsets before layering the current action.
-  this.arms[1].position.y=0;this.arms[1].rotation.x=0;
+  this.arms[1].position.y=0;this.arms[1].rotation.x=0;this.arms[1].position.x=0;
   if(selected===1){const q=a?.reload?a.reloadProgress:0;
    if(a?.reload){this.rig.position.y+=this.poseSprint*.055;this.rig.rotation.x+=this.poseSprint*.17;this.rig.rotation.y-=this.poseSprint*.28;this.rig.rotation.z-=this.poseSprint*.29;}
    m.mag.position.y=-.13-Math.sin(q*Math.PI)*.22;m.mag.rotation.z=-Math.sin(q*Math.PI)*.13;if(q){this.rig.rotation.z-=Math.sin(q*Math.PI)*.26;this.arms[1].position.y=-Math.sin(q*Math.PI)*.15;}else this.arms[1].position.y=0;}
   if(selected===2){const elapsed=a?a.time-a.lastShot:100,duration=a?.shotgunMode==='tactical'?.27:.51,start=a?.shotgunMode==='tactical'?.10:.15,pump=elapsed>start&&elapsed<start+duration?Math.sin((elapsed-start)/duration*Math.PI):0;m.pump.position.z=-.47+pump*.13;this.arms[1].position.z=pump*.13;
    const q=a?.reload?a.reloadProgress:0;m.shell.visible=!!a?.reload;m.shell.position.y=-.21+q*.12;this.arms[1].rotation.x=-Math.sin(q*Math.PI)*.3;this.rig.rotation.z-=Math.sin(q*Math.PI)*.13;
   }else this.arms[1].position.z=0;
-  if(selected===0){const attack=a?.attack,t=attack?clamp((a.time-attack.start)/attack.duration,0,1):0,pose=attack?knifePose(attack.combo,t):[0,0,0];
-   this.rig.position.set(.17+Math.sin(this.phase*1.1)*.018*this.bob*this.params.cameraMotion,-.12+Math.cos(this.phase*2)*.014*this.bob*this.params.cameraMotion-this.poseSlide*.045+this.landing*.3-this.jumpKick*.02,-.72+this.recoil*.015);this.rig.rotation.set(.10*this.poseSlide+clamp(p.vy,-10,10)*.003*this.params.cameraMotion,.08*this.poseSprint,.11*this.poseSprint);
-   m.wrist.position.set(pose[0],pose[1],pose[2]);m.wrist.rotation.set(attack?Math.sin(t*Math.PI)*.8:0,attack?(attack.combo===1?-1:1)*Math.sin(t*Math.PI)*1.0:0,.25+pose[0]*1.8);
-   const hand=m.wrist.position,elbow=new T.Vector3(.16+pose[0]*.3,-.16+pose[1]*.4,.22+pose[2]*.2),shoulder=new T.Vector3(.30,-.29,.50);segment(m.fore,hand,elbow);segment(m.upper,elbow,shoulder);
+  if(selected===3||selected===4){
+   const pistol=selected===3, elapsed=a&&a.lastUsed===m.kind?a.time-a.lastShot:2;
+   const q=a?.reload?a.reloadProgress:0, reach=Math.sin(Math.PI*q);
+   m.mag.position.y=(pistol?-.177:-.103)-reach*(pistol?.15:.23);
+   m.mag.rotation.z=-reach*.13;this.rig.rotation.z+=reach*(pistol?.28:-.21);
+   this.arms[1].position.y=-reach*.14;
+   if(pistol){
+    this.rig.position.y+=.065*(1-this.aim);this.rig.position.z-=.065*(1-this.aim);
+    m.slide.position.z=.053*Math.max(0,1-elapsed/.12);
+    this.arms[1].position.x=.047;this.arms[1].position.z=.37-reach*.05;
+    this.rig.rotation.x+=Math.max(0,1-elapsed/.13)*.06;
+   }else{
+    const cycle=clamp((elapsed-.16)/.55,0,1);
+    m.bolt.position.z=.009+Math.sin(cycle*Math.PI)**2*.091;
+    m.bolt.rotation.z=Math.sin(cycle*Math.PI)*.85;
+    this.arms[0].position.z=m.bolt.position.z-.009;
+   }
   }
+  if(selected!==4)this.arms[0].position.z=0;
+  if(selected===0){const attack=a?.attack,t=attack?clamp((a.time-attack.start)/attack.duration,0,1):0,pose=attack?knifePose(attack.combo,t):[0,0,0];
+   this.rig.position.set(.16+Math.sin(this.phase*1.1)*.018*this.bob*this.params.cameraMotion,-.157+Math.cos(this.phase*2)*.014*this.bob*this.params.cameraMotion-this.poseSlide*.045+this.landing*.3-this.jumpKick*.02,-.775+this.recoil*.015);this.rig.rotation.set(.10*this.poseSlide+clamp(p.vy,-10,10)*.003*this.params.cameraMotion,.08*this.poseSprint,.11*this.poseSprint);
+   m.wrist.position.set(pose[0],pose[1],pose[2]);m.wrist.rotation.set(attack?Math.sin(t*Math.PI)*.8:0,attack?(attack.combo===1?-1:1)*Math.sin(t*Math.PI)*1.0:0,-.035+pose[0]*1.8);
+   m.leftHand.position.set(-.43-pose[0]*.13,-.047-Math.abs(pose[1])*.12,-.014+Math.abs(pose[2])*.14);
+   knifeElbow.set(.16+pose[0]*.3,-.16+pose[1]*.4,.22+pose[2]*.2);
+   segment(m.fore,m.wrist.position,knifeElbow);segment(m.upper,knifeElbow,knifeShoulder);
+  }
+  if(a?.reload?.variant){
+   const q=a.reloadProgress,reach=Math.sin(Math.PI*q),seat=Math.sin(Math.PI*2*q)*reach;
+   const side=a.reload.variant===1?1:-1,weight=selected===3?1.16:selected===4?.78:1;
+   this.rig.rotation.z+=side*weight*reach*.31;
+   this.rig.rotation.y+=side*weight*(reach*.15+seat*.055);
+   this.rig.rotation.x+=weight*(side===1?seat*.12:-reach*.19);
+   this.rig.position.y+=reach*(side===1?.032:-.024);
+   this.rig.position.z+=reach*(side===1?.045:-.03);
+  }
+  if(this.breathBob){const breath=this.breathBob*(1-this.aim)*this.params.cameraMotion;
+   this.rig.position.y+=breath*.012;this.rig.rotation.x+=breath*.014;}
   this.rig.updateMatrixWorld(true);this.updateTargets(dt);if(this.pingPosition){this.pingAge+=dt;this.pingMesh.scale.setScalar(1+Math.max(0,1-this.pingAge*3)*.8);}
  }
  ray(origin,direction,objects=this.shootables,max=150){this.raycast.set(origin,direction);this.raycast.far=max;this.hitsBuffer??=[];this.hitsBuffer.length=0;this.raycast.intersectObjects(objects,false,this.hitsBuffer);return this.hitsBuffer[0]||null;}
@@ -90,9 +123,9 @@ export class V2World extends WorldView{
   const hit=this.ray(this.camera.position,direction,this.shootables,distance+.2);return this.targetOf(hit)===target?{...candidate,distance,visible:true}:null;
  }
  placePing(){
-  this.scene.updateMatrixWorld(true);this.camera.getWorldDirection(this.dir);let hit=this.ray(this.camera.position,this.dir,this.architecture,150),point=hit?.point.clone();
-  if(!point||Math.abs(point.x)>47.9||Math.abs(point.z)>47.9){point=null;const horizontal=Math.hypot(this.dir.x,this.dir.z)||1;
-   for(const distance of [24,16,8,3]){this.scratch.set(clamp(this.camera.position.x+this.dir.x/horizontal*distance,-47,47),30,clamp(this.camera.position.z+this.dir.z/horizontal*distance,-47,47));hit=this.ray(this.scratch,down,this.architecture,60);if(hit&&hit.face?.normal.y>.5&&this.collisionWorld.clear(hit.point.x,hit.point.y+.02,hit.point.z,1.82)){point=hit.point.clone();break;}}
+  const bounds=this.level.bounds||{minX:-47,maxX:47,minZ:-47,maxZ:47};this.scene.updateMatrixWorld(true);this.camera.getWorldDirection(this.dir);let hit=this.ray(this.camera.position,this.dir,this.architecture,150),point=hit?.point.clone();
+  if(!point||point.x<bounds.minX||point.x>bounds.maxX||point.z<bounds.minZ||point.z>bounds.maxZ){point=null;const horizontal=Math.hypot(this.dir.x,this.dir.z)||1;
+   for(const distance of [24,16,8,3]){this.scratch.set(clamp(this.camera.position.x+this.dir.x/horizontal*distance,bounds.minX,bounds.maxX),30,clamp(this.camera.position.z+this.dir.z/horizontal*distance,bounds.minZ,bounds.maxZ));hit=this.ray(this.scratch,down,this.architecture,60);if(hit&&hit.face?.normal.y>.5&&this.collisionWorld.clear(hit.point.x,hit.point.y+.02,hit.point.z,1.82)){point=hit.point.clone();break;}}
   }if(!point)return false;this.pingPosition=point;this.pingAge=0;this.pingMesh.position.copy(point);this.pingMesh.visible=true;return true;
  }
  pingScreen(){if(!this.pingPosition)return null;const d=this.camera.position.distanceTo(this.pingPosition);this.scratch.copy(this.pingPosition).project(this.camera);return{x:(this.scratch.x*.5+.5)*this.width,y:(-.5*this.scratch.y+.5)*this.height,distance:d,visible:this.scratch.z<1&&this.scratch.z>-1&&Math.abs(this.scratch.x)<.98&&Math.abs(this.scratch.y)<.95};}
